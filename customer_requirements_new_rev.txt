@@ -1,0 +1,135 @@
+CUSTOMER REQUIREMENTS DOCUMENT
+RiverLab – Freshwater Monitoring and Dissolved Oxygen Reporting System
+
+Document type: Customer Requirements Specification
+Project: RiverLab Environmental Monitoring
+Reporting period: June 14, 2026, 08:00–14:00 UTC
+Monitoring stations: ST-01, ST-02, ST-03
+
+1. Background and project objectives
+
+Our research laboratory monitors dissolved oxygen levels at three freshwater
+locations as part of an environmental study. Electronic sensors at each station
+collect measurements throughout the day.
+
+The purpose of this monitoring activity is to understand changes in dissolved
+oxygen levels, identify potentially concerning conditions, and maintain
+historical records for our research.
+
+We use an internal application called RiverLab to process the sensor
+measurements. The application organizes readings into reporting periods,
+calculates average dissolved oxygen concentrations, and notifies the research
+team about low-oxygen conditions.
+
+We have noticed inconsistencies in some reports and alerts. The requirements
+below describe the behavior expected for this reporting revision, independently
+of the technical implementation.
+
+2. Measurement collection and identification
+
+The monitoring campaign covers ST-01, ST-02, and ST-03 from June 14, 2026, at
+08:00 UTC through 14:00 UTC. The end time is exclusive.
+
+Each station records one dissolved-oxygen measurement every five minutes.
+Measurements are expressed in milligrams per liter (mg/L). Each record
+identifies its station and sensor and includes:
+
+- The observation timestamp, indicating when the environmental condition was
+  measured.
+- The receipt timestamp, indicating when the record reached the laboratory
+  system.
+
+All timestamps must be interpreted in UTC. Observation timestamps determine
+the reporting period. Receipt timestamps are used to resolve repeated records.
+
+For this revision, reports use fixed two-hour UTC windows: 08:00–10:00,
+10:00–12:00, and 12:00–14:00. A timestamp exactly at a window's end belongs
+to the following window. Each station therefore has 24 expected observations
+in each reporting window.
+
+3. Handling repeated measurements
+
+Communication interruptions, retransmissions, or corrections can cause the
+same measurement to reach the system more than once. Records are duplicates
+when they have the same station, sensor, and observation timestamp.
+
+When duplicate records exist, retain the record with the earliest
+`received_at_utc` timestamp. For example, if versions arrive at 08:10, 08:07,
+and 08:12, retain the version received at 08:07, regardless of their order in
+the input file.
+
+Sensor sequence numbers may reset after a restart. Do not use the sequence
+number or input-file position to choose between duplicates; use the receipt
+timestamps.
+
+For this revision, first assess each record's measurement validity, then resolve
+duplicate groups using the earliest receipt timestamp. If the selected record
+is invalid, exclude that observation from the calculations; do not substitute a
+different version from the same duplicate group.
+
+4. Measurement validity and quality control
+
+Measurements are valid when they contain a numeric dissolved-oxygen value
+between 0.0 and 10.0 mg/L, inclusive. Missing, nonnumeric, below-range, and
+above-range values are invalid and must not contribute to a period average.
+
+Validation does not modify a measurement or replace it with an estimate.
+Validity is assessed before duplicate resolution as described in Section 3.
+
+5. Reporting-period calculations
+
+Group observations by station and by the fixed two-hour UTC windows defined in
+Section 2. Stations are evaluated independently; readings from different
+stations must never be combined.
+
+A window is complete when at least 18 of its 24 expected observations are
+valid after duplicate resolution. For a complete window, calculate the
+arithmetic mean of the valid observations and present it to two decimal places.
+Low-oxygen decisions use the unrounded mean.
+
+Windows with fewer than 18 valid observations are classified as
+`INSUFFICIENT_DATA` and omitted from the report. Do not calculate or report an
+average for an omitted window.
+
+6. Low-oxygen alerts
+
+A complete reporting window has a low-oxygen condition when its mean is
+strictly below 5.0 mg/L. Generate an alert for each complete window that meets
+this condition. Each window is evaluated independently; one low window does
+not depend on the result of the preceding window.
+
+An incomplete window is omitted and cannot generate an alert. Each station is
+evaluated independently.
+
+7. Expected report
+
+The application produces report rows for complete station-window combinations
+within the monitoring period. Each row represents one station and one
+two-hour UTC window and contains:
+
+- `station_id`: Monitoring station identifier.
+- `window_start_utc`: Starting timestamp of the two-hour window.
+- `unique_reading_count`: Number of records remaining after duplicate
+  resolution, including a selected record later excluded by validation.
+- `valid_reading_count`: Number of valid observations contributing to the
+  window calculation.
+- `period_mean_do_mg_l`: Arithmetic mean in mg/L, rounded to two decimal
+  places.
+- `quality_status`: `COMPLETE` for every reported row.
+- `low_oxygen_alert`: `TRUE` when the complete window mean is below 5.0 mg/L;
+  otherwise `FALSE`.
+
+Station-window combinations with insufficient data are not included in the
+report.
+
+8. Final expectations
+
+RiverLab should produce consistent two-hour summaries for the three monitoring
+stations during the stated reporting period. The application should resolve
+duplicates by earliest receipt timestamp, apply the specified measurement
+range, calculate averages for windows with at least 18 valid observations,
+omit incomplete windows, and alert independently for each complete window
+whose mean is below 5.0 mg/L.
+
+These requirements describe the expected behavior for this reporting
+revision.

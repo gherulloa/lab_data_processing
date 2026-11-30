@@ -1,0 +1,69 @@
+CUSTOMER REQUIREMENTS DOCUMENT
+RiverLab – Freshwater Monitoring and Dissolved Oxygen Reporting System
+Project: RiverLab Environmental Monitoring
+Monitoring stations: ST-01, ST-02, ST-03
+1. Background and project objectives
+Our research laboratory monitors dissolved oxygen levels at three freshwater locations as part of an environmental study. We use electronic sensors installed at each monitoring station to collect measurements throughout the day.
+The purpose of this monitoring activity is to understand changes in dissolved oxygen levels, identify potentially concerning conditions, and maintain reliable historical records for our research.
+We currently use an internal application called RiverLab to process the measurements received from the sensors. The application should organize the readings into hourly summaries, calculate average dissolved oxygen concentrations, and notify our research team when potentially low-oxygen conditions persist.
+We have recently noticed inconsistencies in some of the hourly reports and alerts. We need to ensure that the application processes the measurements correctly and follows the requirements described in this document.
+The requirements below represent how we expect the system to behave, regardless of how the application is technically implemented.
+2. Measurement collection and identification
+We monitor three freshwater stations, identified as ST-01, ST-02, and ST-03.
+Each station has a sensor that records dissolved oxygen concentrations every five minutes. Under normal operating conditions, we therefore expect 12 measurements from each station during every hour.
+All dissolved oxygen measurements must be expressed in milligrams per liter (mg/L).
+Each measurement contains information identifying the station and sensor, the time at which the measurement was taken, and the time at which our system received it.
+- The measurement timestamp tells us when the environmental condition was observed. This is the timestamp we use to organize readings into hourly periods.
+- The receipt timestamp tells us when the measurement reached our system. We use this information to identify the most recent version of a measurement when duplicates occur.
+All timestamps must be interpreted using UTC. We do not want differences between local time zones or daylight-saving adjustments to affect the hourly reports.
+3. Handling repeated measurements
+Occasionally, the same measurement reaches our system more than once. This can happen because of communication interruptions, retransmissions, or corrections sent by the monitoring equipment.
+We do not want repeated measurements to influence the hourly calculations more than once.
+When multiple records correspond to the same station, sensor, and measurement timestamp, only the version received most recently by our system should be retained.
+One important detail is that our sensors occasionally restart. When this happens, their internal measurement sequence numbers can reset or become smaller than previously recorded numbers.
+The sensor's internal sequence number must not be used to determine which duplicate measurement is the most recent.
+Each measurement should be considered only after this duplicate-resolution process has been completed.
+4. Measurement validity and quality control
+Not every measurement received from the sensors is necessarily reliable. We sometimes encounter missing values, communication errors, or readings outside the expected measurement range.
+We only consider dissolved oxygen measurements valid when they meet all the following conditions:
+- The value is not missing.
+- The value is greater than or equal to 0.0 mg/L.
+- The value is less than or equal to 20.0 mg/L.
+- Both limits are inclusive.
+We also want to avoid replacing invalid measurements with estimates or values taken from other periods. If a measurement is invalid, it should simply be excluded.
+The duplicate-resolution process must take place before this validation. In other words, when multiple versions of a measurement exist, we first retain the most recently received version and then determine whether that version contains a valid measurement. We do not want an older version to be substituted simply because the newer version contains an invalid value.
+
+5. Hourly reporting and calculations
+We use hourly summaries to follow changes in dissolved oxygen concentrations throughout the monitoring campaign.
+Measurements must be grouped according to the hour in which they were actually observed, using UTC timestamps.
+We expect 12 measurements per station per hour. However, we understand that communication interruptions can occasionally cause some readings to be missing or invalid.
+We consider an hourly period sufficiently complete when it contains at least nine valid measurements out of the expected 12.
+We do not want incomplete periods to disappear from our reports because their absence makes it difficult to distinguish normal monitoring activity from periods when the sensors may have experienced problems.
+Therefore, every station must have an hourly report entry for every hour in the monitoring period, even when no valid measurements are available.
+For periods containing at least 9 valid measurements, the status must be `COMPLETE` and the calculated average must be reported.
+Hourly averages should be presented to two decimal places. However, decisions concerning low-oxygen conditions must be based on the calculated average before rounding.
+6. Low-oxygen condition detection and alerts
+One of the main purposes of RiverLab is to help our research team identify potentially concerning decreases in dissolved oxygen concentrations.
+We consider an hourly average below 5.0 mg/L to be a low-oxygen condition that requires monitoring.
+However, we do not want an alert generated simply because a single hourly average falls below this threshold. An isolated decrease may occur temporarily and does not necessarily indicate a persistent environmental condition.
+
+We only want an alert when two consecutive complete hourly periods from the same monitoring station both have average dissolved oxygen concentrations strictly below 5.0 mg/L.
+The alert should be generated at the second consecutive low-oxygen hour.
+An hourly period with an average equal to or greater than 5.0 mg/L breaks the consecutive-low condition.
+An incomplete period also breaks the consecutive-low condition. We do not want the application to treat two low averages separated by a period with insufficient data as consecutive.
+Once an alert condition has been reached, the report should indicate it for the second consecutive low hour and any subsequent consecutive complete low-oxygen hours. The first low hour in a sequence should not be marked as an alert.
+7. Expected hourly report
+The application should produce an hourly report containing the results for all three monitoring stations throughout the reporting period.
+Each row should represent one monitoring station during one specific UTC hour.
+The report must contain the following information:
+Station identification
+Hourly identification
+Measurement counts
+- unique_reading_count
+- valid_reading_count
+Hourly results
+- hourly_mean_do_mg_l
+- quality_status
+- low_oxygen_alert
+
+The report must include all station-hour combinations within the monitoring period, including periods with insufficient data or no available measurements.
